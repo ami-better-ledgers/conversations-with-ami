@@ -81,7 +81,12 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
     <p class="note">Best: a PNG with a transparent background, head and shoulders (they stand on the colored circle next to Ami). Any other photo still works: it's cropped into a round frame instead. No photo yet? A silhouette marks the spot.</p>
     <div class="msg" id="photoMsg" role="status"></div>
     <label for="ami">Ami's photo</label>
-    <select id="ami"><option value="/assets/photos/ami-hero.webp">Smiling</option><option value="/assets/photos/ami-host.webp">Laughing</option></select>
+    <select id="ami"><option value="/assets/photos/ami-hero.webp">Smiling</option><option value="/assets/photos/ami-host.webp">Laughing</option><option value="upload">Upload a different photo of Ami…</option></select>
+    <div id="amiUploadBox" hidden>
+      <input type="file" id="amiPhoto" accept="image/png,image/jpeg,image/webp" style="margin-top:.5rem">
+      <p class="note">Best: a PNG with a transparent background, head and shoulders, like the guest photo. Any other photo is cropped into a round frame.</p>
+      <div class="msg" id="amiMsg" role="status"></div>
+    </div>
   </div>
   <div class="card">
     <h2>Shorts (vertical)</h2>
@@ -122,6 +127,12 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
   var $ = function (id) { return document.getElementById(id); };
   var imgCache = {};
   var guestImg = null, guestHasAlpha = false;
+  var amiImg = null, amiHasAlpha = false;
+  function hasAlpha(img) {
+    var c = document.createElement("canvas"); c.width = 40; c.height = 40;
+    var cx = c.getContext("2d"); cx.drawImage(img, 0, 0, 40, 40);
+    return [[1, 1], [38, 1], [1, 38], [38, 38], [20, 1]].some(function (p) { return cx.getImageData(p[0], p[1], 1, 1).data[3] < 200; });
+  }
   var episodes = [];
 
   function loadImg(src) {
@@ -200,7 +211,7 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
     var imgs = await Promise.all([
       loadImg("/assets/brand-public/pattern-" + (T.pat === "dark" ? "dark" : "light") + "-tile.svg"),
       loadImg("/assets/logos/Logo_" + T.logo + ".svg"),
-      loadImg(d.ami),
+      d.amiCustom ? Promise.resolve(d.amiCustom) : loadImg(d.ami),
       loadImg("/assets/brand-public/mark-" + T.mark + ".svg")
     ]);
     var pat = imgs[0], logo = imgs[1], ami = imgs[2], mark = imgs[3];
@@ -229,8 +240,16 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
       ctx.drawImage(mark, L.sil.x, L.H - L.sil.w, L.sil.w, L.sil.w);
     }
     // Ami
-    var aw = L.ami.w, ah = aw * ami.naturalHeight / ami.naturalWidth;
-    ctx.drawImage(ami, L.ami.x, L.H - ah, aw, ah);
+    if (d.amiCustom && !amiHasAlpha) {
+      var f2 = L.framed, r2 = f2.r, cx2 = Math.min(L.ami.x + L.ami.w / 2, L.W - r2 - 20), s2 = Math.max((r2 * 2) / ami.naturalWidth, (r2 * 2) / ami.naturalHeight);
+      ctx.save(); ctx.beginPath(); ctx.arc(cx2, f2.cy, r2, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(ami, cx2 - ami.naturalWidth * s2 / 2, f2.cy - ami.naturalHeight * s2 / 2, ami.naturalWidth * s2, ami.naturalHeight * s2);
+      ctx.restore();
+      ctx.lineWidth = 8; ctx.strokeStyle = "#ffffff"; ctx.beginPath(); ctx.arc(cx2, f2.cy, r2, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      var aw = L.ami.w, ah = aw * ami.naturalHeight / ami.naturalWidth;
+      ctx.drawImage(ami, L.ami.x, L.H - ah, aw, ah);
+    }
 
     ctx.textBaseline = "alphabetic";
     // pills
@@ -275,7 +294,7 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
   function data() {
     var T = THEMES[$("kind").value] || THEMES.peer;
     return { ep: String($("ep").value || "").trim() || "1", kind: $("kind").value, kindLabel: T.label,
-      hook: $("hook").value.trim() || "Your episode hook goes here", guest: $("guest").value.trim(), company: $("company").value.trim(), ami: $("ami").value, shortHook: $("shortHook").value.trim() };
+      hook: $("hook").value.trim() || "Your episode hook goes here", guest: $("guest").value.trim(), company: $("company").value.trim(), ami: $("ami").value === "upload" ? "/assets/photos/ami-hero.webp" : $("ami").value, amiCustom: $("ami").value === "upload" ? amiImg : null, shortHook: $("shortHook").value.trim() };
   }
   var busy = false, again = false;
   async function render() {
@@ -324,6 +343,23 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
     };
     img.onerror = function () { msg.className = "msg show warn"; msg.textContent = "That file couldn't be read as an image."; };
     img.src = url;
+  });
+
+  // Ami's own photo upload
+  $("ami").addEventListener("change", function () { $("amiUploadBox").hidden = $("ami").value !== "upload"; });
+  $("amiPhoto").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0], msg = $("amiMsg");
+    msg.className = "msg"; msg.textContent = "";
+    if (!f) { amiImg = null; render(); return; }
+    var img = new Image();
+    img.onload = function () {
+      amiImg = img; amiHasAlpha = hasAlpha(img);
+      msg.className = "msg show " + (amiHasAlpha ? "ok" : "warn");
+      msg.textContent = amiHasAlpha ? "Transparent photo: you'll stand next to the guest." : "This photo has a background, so it's shown in a round frame. For the standing look, upload a PNG with a transparent background.";
+      render();
+    };
+    img.onerror = function () { msg.className = "msg show warn"; msg.textContent = "That file couldn't be read as an image."; };
+    img.src = URL.createObjectURL(f);
   });
 
   // photo + details dropped off by Muse
