@@ -89,6 +89,18 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
     </div>
   </div>
   <div class="card">
+    <h2>Fit the photos</h2>
+    <label for="fitFmt">Which thumbnail</label>
+    <select id="fitFmt"><option value="wide">Wide</option><option value="square">Square</option><option value="short">Short</option></select>
+    <label for="fitWho">Which person</label>
+    <select id="fitWho"><option value="guest">Guest</option><option value="ami">Ami</option></select>
+    <label for="fitX">Left / right</label><input type="range" id="fitX" min="-500" max="500" step="2" value="0">
+    <label for="fitY">Up / down</label><input type="range" id="fitY" min="-500" max="500" step="2" value="0">
+    <label for="fitS">Size</label><input type="range" id="fitS" min="0.4" max="2" step="0.02" value="1">
+    <button class="btn b-line" id="fitReset" type="button" style="margin-top:.8rem">Reset this person</button>
+    <p class="note">Each thumbnail is adjusted on its own. You can also drag a person directly on a preview, and scroll the mouse wheel over them to zoom in and out.</p>
+  </div>
+  <div class="card">
     <h2>Shorts (vertical)</h2>
     <label for="shortHook">Headline for this short (leave blank to use the episode hook)</label>
     <input type="text" id="shortHook" maxlength="120" placeholder="e.g. Don't hire a CFO on day one">
@@ -128,6 +140,9 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
   var imgCache = {};
   var guestImg = null, guestHasAlpha = false;
   var amiImg = null, amiHasAlpha = false;
+  var FMTS = ["wide", "square", "short"], adj = {}, hits = {};
+  function resetAdj(who) { FMTS.forEach(function (f) { adj[f] = adj[f] || {}; if (!who || who === "guest") adj[f].guest = {dx: 0, dy: 0, s: 1}; if (!who || who === "ami") adj[f].ami = {dx: 0, dy: 0, s: 1}; }); }
+  resetAdj();
   function hasAlpha(img) {
     var c = document.createElement("canvas"); c.width = 40; c.height = 40;
     var cx = c.getContext("2d"); cx.drawImage(img, 0, 0, 40, 40);
@@ -226,29 +241,32 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
     // circle
     ctx.fillStyle = T.circle; ctx.beginPath(); ctx.arc(L.circle.cx, L.circle.cy, L.circle.r, 0, Math.PI * 2); ctx.fill();
 
-    // guest
+    // guest and Ami (each can be moved and resized per format)
+    var AG = adj[fmt].guest, AA = adj[fmt].ami, hit = hits[fmt] = {};
     if (guestImg && guestHasAlpha) {
-      var gw = L.guest.w, gh = gw * guestImg.naturalHeight / guestImg.naturalWidth;
-      ctx.drawImage(guestImg, L.guest.x, L.H - gh, gw, gh);
+      var gw = L.guest.w * AG.s, gh = gw * guestImg.naturalHeight / guestImg.naturalWidth, gx = L.guest.x + (L.guest.w - gw) / 2 + AG.dx, gy = L.H - gh + AG.dy;
+      ctx.drawImage(guestImg, gx, gy, gw, gh); hit.guest = {x: gx, y: gy, w: gw, h: gh};
     } else if (guestImg) {
-      var f = L.framed, s = Math.max((f.r * 2) / guestImg.naturalWidth, (f.r * 2) / guestImg.naturalHeight);
-      ctx.save(); ctx.beginPath(); ctx.arc(f.cx, f.cy, f.r, 0, Math.PI * 2); ctx.clip();
-      ctx.drawImage(guestImg, f.cx - guestImg.naturalWidth * s / 2, f.cy - guestImg.naturalHeight * s / 2, guestImg.naturalWidth * s, guestImg.naturalHeight * s);
+      var f = L.framed, fr = f.r * AG.s, fcx = f.cx + AG.dx, fcy = f.cy + AG.dy, s = Math.max((fr * 2) / guestImg.naturalWidth, (fr * 2) / guestImg.naturalHeight);
+      ctx.save(); ctx.beginPath(); ctx.arc(fcx, fcy, fr, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(guestImg, fcx - guestImg.naturalWidth * s / 2, fcy - guestImg.naturalHeight * s / 2, guestImg.naturalWidth * s, guestImg.naturalHeight * s);
       ctx.restore();
-      ctx.lineWidth = 8; ctx.strokeStyle = "#ffffff"; ctx.beginPath(); ctx.arc(f.cx, f.cy, f.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 8; ctx.strokeStyle = "#ffffff"; ctx.beginPath(); ctx.arc(fcx, fcy, fr, 0, Math.PI * 2); ctx.stroke();
+      hit.guest = {x: fcx - fr, y: fcy - fr, w: fr * 2, h: fr * 2};
     } else {
-      ctx.drawImage(mark, L.sil.x, L.H - L.sil.w, L.sil.w, L.sil.w);
+      var sw = L.sil.w * AG.s, sx = L.sil.x + (L.sil.w - sw) / 2 + AG.dx, sy = L.H - sw + AG.dy;
+      ctx.drawImage(mark, sx, sy, sw, sw); hit.guest = {x: sx, y: sy, w: sw, h: sw};
     }
-    // Ami
     if (d.amiCustom && !amiHasAlpha) {
-      var f2 = L.framed, r2 = f2.r, cx2 = Math.min(L.ami.x + L.ami.w / 2, L.W - r2 - 20), s2 = Math.max((r2 * 2) / ami.naturalWidth, (r2 * 2) / ami.naturalHeight);
-      ctx.save(); ctx.beginPath(); ctx.arc(cx2, f2.cy, r2, 0, Math.PI * 2); ctx.clip();
-      ctx.drawImage(ami, cx2 - ami.naturalWidth * s2 / 2, f2.cy - ami.naturalHeight * s2 / 2, ami.naturalWidth * s2, ami.naturalHeight * s2);
+      var f2 = L.framed, r2 = f2.r * AA.s, cx2 = L.ami.x + L.ami.w / 2 + AA.dx, cy2 = f2.cy + AA.dy, s2 = Math.max((r2 * 2) / ami.naturalWidth, (r2 * 2) / ami.naturalHeight);
+      ctx.save(); ctx.beginPath(); ctx.arc(cx2, cy2, r2, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(ami, cx2 - ami.naturalWidth * s2 / 2, cy2 - ami.naturalHeight * s2 / 2, ami.naturalWidth * s2, ami.naturalHeight * s2);
       ctx.restore();
-      ctx.lineWidth = 8; ctx.strokeStyle = "#ffffff"; ctx.beginPath(); ctx.arc(cx2, f2.cy, r2, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 8; ctx.strokeStyle = "#ffffff"; ctx.beginPath(); ctx.arc(cx2, cy2, r2, 0, Math.PI * 2); ctx.stroke();
+      hit.ami = {x: cx2 - r2, y: cy2 - r2, w: r2 * 2, h: r2 * 2};
     } else {
-      var aw = L.ami.w, ah = aw * ami.naturalHeight / ami.naturalWidth;
-      ctx.drawImage(ami, L.ami.x, L.H - ah, aw, ah);
+      var aw = L.ami.w * AA.s, ah = aw * ami.naturalHeight / ami.naturalWidth, ax = L.ami.x + (L.ami.w - aw) / 2 + AA.dx, ay = L.H - ah + AA.dy;
+      ctx.drawImage(ami, ax, ay, aw, ah); hit.ami = {x: ax, y: ay, w: aw, h: ah};
     }
 
     ctx.textBaseline = "alphabetic";
@@ -336,13 +354,50 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
       var cx = c.getContext("2d"); cx.drawImage(img, 0, 0, 40, 40);
       var px = [[1, 1], [38, 1], [1, 38], [38, 38], [20, 1]].map(function (p) { return cx.getImageData(p[0], p[1], 1, 1).data[3]; });
       guestHasAlpha = px.some(function (a) { return a < 200; });
-      guestImg = img;
+      guestImg = img; resetAdj("guest"); syncSliders();
       msg.className = "msg show " + (guestHasAlpha ? "ok" : "warn");
       msg.textContent = guestHasAlpha ? "Transparent photo: they'll stand on the circle next to Ami." : "This photo has a background, so it's shown in a round frame. For the standing look, upload a PNG with a transparent background.";
       render();
     };
     img.onerror = function () { msg.className = "msg show warn"; msg.textContent = "That file couldn't be read as an image."; };
     img.src = url;
+  });
+
+  // fit controls: sliders and dragging
+  function cur() { return adj[$("fitFmt").value][$("fitWho").value]; }
+  function syncSliders() { var c = cur(); $("fitX").value = c.dx; $("fitY").value = c.dy; $("fitS").value = c.s; }
+  ["fitFmt", "fitWho"].forEach(function (id) { $(id).addEventListener("change", syncSliders); });
+  $("fitX").addEventListener("input", function () { cur().dx = Number(this.value); render(); });
+  $("fitY").addEventListener("input", function () { cur().dy = Number(this.value); render(); });
+  $("fitS").addEventListener("input", function () { cur().s = Number(this.value); render(); });
+  $("fitReset").addEventListener("click", function () { resetAdj_one(); });
+  function resetAdj_one() { var f = $("fitFmt").value, w = $("fitWho").value; adj[f][w] = {dx: 0, dy: 0, s: 1}; syncSliders(); render(); }
+  [["cWide", "wide"], ["cSquare", "square"], ["cShort", "short"]].forEach(function (pair) {
+    var cv = $(pair[0]), fmt = pair[1], drag = null;
+    cv.style.touchAction = "none";
+    cv.addEventListener("pointerdown", function (e) {
+      var r = cv.getBoundingClientRect(), k = cv.width / r.width, x = (e.clientX - r.left) * k, y = (e.clientY - r.top) * k, h = hits[fmt] || {}, who = null;
+      ["ami", "guest"].forEach(function (w) { var b = h[w]; if (!who && b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) who = w; });
+      if (!who) return;
+      drag = {who: who, x: e.clientX, y: e.clientY, k: k, dx: adj[fmt][who].dx, dy: adj[fmt][who].dy};
+      cv.setPointerCapture(e.pointerId); $("fitFmt").value = fmt; $("fitWho").value = who; syncSliders(); cv.style.cursor = "grabbing";
+    });
+    cv.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var c = adj[fmt][drag.who]; c.dx = Math.round(drag.dx + (e.clientX - drag.x) * drag.k); c.dy = Math.round(drag.dy + (e.clientY - drag.y) * drag.k);
+      syncSliders(); render();
+    });
+    cv.addEventListener("wheel", function (e) {
+      var r = cv.getBoundingClientRect(), k = cv.width / r.width, x = (e.clientX - r.left) * k, y = (e.clientY - r.top) * k, h = hits[fmt] || {}, who = null;
+      ["ami", "guest"].forEach(function (w) { var b = h[w]; if (!who && b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) who = w; });
+      if (!who) return;
+      e.preventDefault();
+      var c = adj[fmt][who]; c.s = Math.min(2, Math.max(0.4, +(c.s * (e.deltaY < 0 ? 1.05 : 1 / 1.05)).toFixed(3)));
+      $("fitFmt").value = fmt; $("fitWho").value = who; syncSliders(); render();
+    }, {passive: false});
+    function end() { drag = null; cv.style.cursor = "grab"; }
+    cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+    cv.style.cursor = "grab";
   });
 
   // Ami's own photo upload
@@ -388,7 +443,7 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
           img.onload = function () {
             var c = document.createElement("canvas"); c.width = 40; c.height = 40; var cx = c.getContext("2d"); cx.drawImage(img, 0, 0, 40, 40);
             var px = [[1,1],[38,1],[1,38],[38,38],[20,1]].map(function (p) { return cx.getImageData(p[0], p[1], 1, 1).data[3]; });
-            guestHasAlpha = px.some(function (a) { return a < 200; }); guestImg = img;
+            guestHasAlpha = px.some(function (a) { return a < 200; }); guestImg = img; resetAdj("guest"); syncSliders();
             var m = $("photoMsg"); m.className = "msg show " + (guestHasAlpha ? "ok" : "warn");
             m.textContent = guestHasAlpha ? "Photo from Muse (transparent): standing on the circle." : "Photo from Muse has a background, so it's shown in a round frame.";
             render();
