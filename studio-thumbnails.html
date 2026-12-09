@@ -81,7 +81,7 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
     <p class="note">Best: a PNG with a transparent background, head and shoulders (they stand on the colored circle next to Ami). Any other photo still works: it's cropped into a round frame instead. No photo yet? A silhouette marks the spot.</p>
     <div class="msg" id="photoMsg" role="status"></div>
     <label for="ami">Ami's photo</label>
-    <select id="ami"><option value="/assets/photos/ami-hero.webp">Smiling</option><option value="/assets/photos/ami-host.webp">Laughing</option><option value="upload">Upload a different photo of Ami…</option></select>
+    <select id="ami"><option value="/assets/photos/ami-smiling-v2.webp">Smiling</option><option value="/assets/photos/ami-laughing-v2.webp">Laughing</option><option value="upload">Upload a different photo of Ami…</option></select>
     <div id="amiUploadBox" hidden>
       <input type="file" id="amiPhoto" accept="image/png,image/jpeg,image/webp" style="margin-top:.5rem">
       <p class="note">Best: a PNG with a transparent background, head and shoulders, like the guest photo. Any other photo is cropped into a round frame.</p>
@@ -312,7 +312,7 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
   function data() {
     var T = THEMES[$("kind").value] || THEMES.peer;
     return { ep: String($("ep").value || "").trim() || "1", kind: $("kind").value, kindLabel: T.label,
-      hook: $("hook").value.trim() || "Your episode hook goes here", guest: $("guest").value.trim(), company: $("company").value.trim(), ami: $("ami").value === "upload" ? "/assets/photos/ami-hero.webp" : $("ami").value, amiCustom: $("ami").value === "upload" ? amiImg : null, shortHook: $("shortHook").value.trim() };
+      hook: $("hook").value.trim() || "Your episode hook goes here", guest: $("guest").value.trim(), company: $("company").value.trim(), ami: $("ami").value === "upload" ? "/assets/photos/ami-smiling-v2.webp" : $("ami").value, amiCustom: $("ami").value === "upload" ? amiImg : null, shortHook: $("shortHook").value.trim() };
   }
   var busy = false, again = false;
   async function render() {
