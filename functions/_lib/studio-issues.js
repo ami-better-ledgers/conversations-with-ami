@@ -56,6 +56,8 @@ export function normalizeIssue(raw) {
   };
   const order = (Array.isArray(raw.order) ? raw.order : []).filter((k, i, a) => ["conversation", "thinking", "build"].includes(k) && a.indexOf(k) === i);
   if (order.length === 3) issue.order = order;
+  // Drafts made through the Claude connector are marked, so they are never mistaken for ones written in the Studio.
+  if (raw.source === "connector") issue.source = "connector";
   const problems = [];
   const warnings = [];
   if (!Number.isInteger(issue.number) || issue.number < 1) problems.push("Issue number is required.");
@@ -68,6 +70,7 @@ export function normalizeIssue(raw) {
     if (!s.takeaway) warnings.push(`${label}: no takeaway (every section should end with one).`);
   }
   if (!issue.conversation.episodeUrl) warnings.push("No episode link in From the conversation.");
+  if (issue.source === "connector") warnings.push("Made through the Claude connector. Read every line before you send it.");
   // Brand rule: sentence-case subject lines. Flag Title Case (3+ capitalised words after the first).
   const words = issue.title.split(/\s+/).slice(1).filter((w) => /^[A-Z][a-z]/.test(w));
   if (words.length >= 3) warnings.push("The title looks like Title Case. Brand rule: sentence case.");

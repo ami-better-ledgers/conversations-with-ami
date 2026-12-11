@@ -1,0 +1,9 @@
+{
+  "name": "cwa-mcp-connector",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy", "test": "node test/smoke.mjs" },
+  "dependencies": { "@cloudflare/puppeteer": "^1.0.6" },
+  "devDependencies": { "wrangler": "^4" }
+}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<title>Thumbnail renderer</title>
+<!-- Used only by the Claude connector: it opens this page in a headless browser and draws the thumbnails
+     with the same file the Thumbnail Studio uses. It holds no data and no secrets. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,700;9..144,800&family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<script src="/js/thumbnail-draw.js"></script>
+<script>
+// job = { fmt, d: {ep, kind, kindLabel, hook, guest, company, shortHook}, guest: dataURL|null, ami: dataURL|null, adj }
+window.renderThumb = async function (job) {
+  await Promise.all([document.fonts.load("800 100px Fraunces"), document.fonts.load("800 26px Archivo"), document.fonts.load("700 28px Archivo")]);
+  function img(src) { return new Promise(function (res, rej) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { rej(new Error("photo could not be read")); }; i.src = src; }); }
+  var g = job.guest ? await img(job.guest) : null, a = job.ami ? await img(job.ami) : null;
+  var st = { guestImg: g, guestHasAlpha: g ? CWAThumb.hasAlpha(g) : false, amiHasAlpha: a ? CWAThumb.hasAlpha(a) : false, adj: job.adj };
+  var d = Object.assign({}, job.d, { amiCustom: a });
+  var c = document.createElement("canvas");
+  await CWAThumb.draw(c, job.fmt, d, st);
+  return c.toDataURL("image/png");
+};
+</script>
+</head>
+<body></body>
+</html>

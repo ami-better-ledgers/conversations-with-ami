@@ -175,5 +175,12 @@
     return hit;
   }
 
-  root.CWAThumb = { THEMES: THEMES, PILLAR_KEY: PILLAR_KEY, LAYOUT: LAYOUT, draw: draw, loadImg: loadImg };
+  // Does the picture have see-through corners (a cut-out person)? Same test everywhere.
+  function hasAlpha(img) {
+    var c = document.createElement("canvas"); c.width = 40; c.height = 40;
+    var cx = c.getContext("2d"); cx.drawImage(img, 0, 0, 40, 40);
+    return [[1, 1], [38, 1], [1, 38], [38, 38], [20, 1]].some(function (p) { return cx.getImageData(p[0], p[1], 1, 1).data[3] < 200; });
+  }
+
+  root.CWAThumb = { hasAlpha: hasAlpha, THEMES: THEMES, PILLAR_KEY: PILLAR_KEY, LAYOUT: LAYOUT, draw: draw, loadImg: loadImg };
 })(typeof window !== "undefined" ? window : globalThis);

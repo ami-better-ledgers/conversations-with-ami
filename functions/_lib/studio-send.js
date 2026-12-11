@@ -1,12 +1,8 @@
 // Sending helpers for the newsletter studio (Resend).
 import { renderEmail } from "./newsletter-template.js";
 
-export const POSTAL_ADDRESS = "Conversations with Ami, c/o Better Ledgers Inc., 3611 14th Ave Suite 371, Brooklyn, NY 11218";
-const DEFAULT_FROM = "Still Building with Ami <newsletter@conversationswithami.com>";
-const DEFAULT_REPLY_TO = "ami@conversationswithami.com";
-const SITE = "https://www.conversationswithami.com";
-
-const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+import { POSTAL_ADDRESS, DEFAULT_FROM, DEFAULT_REPLY_TO, SITE, esc, sendTest } from "./studio-sender.js";
+export { POSTAL_ADDRESS, sendTest };
 
 async function resend(env, path, body) {
   const res = await fetch(`https://api.resend.com${path}`, {
@@ -16,18 +12,6 @@ async function resend(env, path, body) {
   });
   const data = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, data };
-}
-
-// One copy to one address. Unsubscribe points at the newsletter page (tests aren't broadcasts).
-export async function sendTest(env, issue, to) {
-  if (!env.RESEND_API_KEY) return { ok: false, error: "Resend isn't configured." };
-  let html = renderEmail(issue, { baseUrl: SITE });
-  html = html.replace("{{postal_address}}", esc(POSTAL_ADDRESS)).replace("{{unsubscribe_url}}", `${SITE}/newsletter`);
-  const r = await resend(env, "/emails", {
-    from: env.RESEND_FROM || DEFAULT_FROM, to: [to], reply_to: env.RESEND_REPLY_TO || DEFAULT_REPLY_TO,
-    subject: `[TEST] ${issue.title}`, html,
-  });
-  return r.ok ? { ok: true, id: r.data.id } : { ok: false, error: "Resend couldn't send the test." };
 }
 
 // A Broadcast to the whole segment. Resend fills {{{RESEND_UNSUBSCRIBE_URL}}} per recipient.

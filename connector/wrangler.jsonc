@@ -1,0 +1,24 @@
+{
+  // The Claude connector for the two Studio pages. A separate Worker from the website (Pages).
+  // Secrets (set with `wrangler secret put NAME`, never written here):
+  //   ALLOWED_EMAIL     the one email allowed to use the connector
+  //   TEST_EMAIL_TO     the one address test newsletters go to
+  //   RESEND_API_KEY    a Resend key with *sending access only* (cannot touch audiences or broadcasts)
+  //   ANTHROPIC_API_KEY for the "structure notes" tool
+  //   LINK_SECRET       any long random string; signs the image links
+  "name": "cwa-mcp-connector",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "routes": [{ "pattern": "mcp.conversationswithami.com", "custom_domain": true }],
+  "d1_databases": [{ "binding": "DB", "database_name": "brand-kit-acceptances", "database_id": "ec758ebd-3ab2-4bf3-8362-0917688de5fd" }],
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "cwa-studio-files" }],
+  "browser": { "binding": "BROWSER" },
+  "vars": {
+    "SITE": "https://www.conversationswithami.com",
+    "PUBLIC_BASE": "https://mcp.conversationswithami.com",
+    // From Zero Trust > Settings (team domain) and the connector's Access application (AUD tag). Empty = nobody gets in.
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
+  }
+}
