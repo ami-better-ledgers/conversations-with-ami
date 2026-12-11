@@ -80,13 +80,11 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
     <input type="file" id="photo" accept="image/png,image/jpeg,image/webp">
     <p class="note">Best: a PNG with a transparent background, head and shoulders (they stand on the colored circle next to Ami). Any other photo still works: it's cropped into a round frame instead. No photo yet? A silhouette marks the spot.</p>
     <div class="msg" id="photoMsg" role="status"></div>
-    <label for="ami">Ami's photo</label>
-    <select id="ami"><option value="/assets/photos/ami-smiling-v2.webp">Smiling</option><option value="/assets/photos/ami-laughing-v2.webp">Laughing</option><option value="upload">Upload a different photo of Ami…</option></select>
-    <div id="amiUploadBox" hidden>
-      <input type="file" id="amiPhoto" accept="image/png,image/jpeg,image/webp" style="margin-top:.5rem">
-      <p class="note">Best: a PNG with a transparent background, head and shoulders, like the guest photo. Any other photo is cropped into a round frame.</p>
-      <div class="msg" id="amiMsg" role="status"></div>
-    </div>
+    <label for="amiPhoto">Ami's photo (from this episode)</label>
+    <input type="file" id="amiPhoto" accept="image/png,image/jpeg,image/webp">
+    <p class="note">Use a photo of Ami taken for this episode. Best: a PNG with a transparent background, head and shoulders, like the guest photo. Any other photo is cropped into a round frame. No photo yet? A silhouette marks the spot.</p>
+    <div class="msg" id="amiMsg" role="status"></div>
+    <div class="msg" id="savedMsg" role="status"></div>
   </div>
   <div class="card">
     <h2>Fit the photos</h2>
@@ -226,7 +224,7 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
     var imgs = await Promise.all([
       loadImg("/assets/brand-public/pattern-" + (T.pat === "dark" ? "dark" : "light") + "-tile.svg"),
       loadImg("/assets/logos/Logo_" + T.logo + ".svg"),
-      d.amiCustom ? Promise.resolve(d.amiCustom) : loadImg(d.ami),
+      Promise.resolve(d.amiCustom || null),
       loadImg("/assets/brand-public/mark-" + T.mark + ".svg")
     ]);
     var pat = imgs[0], logo = imgs[1], ami = imgs[2], mark = imgs[3];
@@ -257,7 +255,10 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
       var sw = L.sil.w * AG.s, sx = L.sil.x + (L.sil.w - sw) / 2 + AG.dx, sy = L.H - sw + AG.dy;
       ctx.drawImage(mark, sx, sy, sw, sw); hit.guest = {x: sx, y: sy, w: sw, h: sw};
     }
-    if (d.amiCustom && !amiHasAlpha) {
+    if (!ami) {
+      var asw = L.ami.w * 0.85 * AA.s, asx = L.ami.x + (L.ami.w - asw) / 2 + AA.dx, asy = L.H - asw + AA.dy;
+      ctx.drawImage(mark, asx, asy, asw, asw); hit.ami = {x: asx, y: asy, w: asw, h: asw};
+    } else if (!amiHasAlpha) {
       var f2 = L.framed, r2 = f2.r * AA.s, cx2 = L.ami.x + L.ami.w / 2 + AA.dx, cy2 = f2.cy + AA.dy, s2 = Math.max((r2 * 2) / ami.naturalWidth, (r2 * 2) / ami.naturalHeight);
       ctx.save(); ctx.beginPath(); ctx.arc(cx2, cy2, r2, 0, Math.PI * 2); ctx.clip();
       ctx.drawImage(ami, cx2 - ami.naturalWidth * s2 / 2, cy2 - ami.naturalHeight * s2 / 2, ami.naturalWidth * s2, ami.naturalHeight * s2);
@@ -312,7 +313,7 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
   function data() {
     var T = THEMES[$("kind").value] || THEMES.peer;
     return { ep: String($("ep").value || "").trim() || "1", kind: $("kind").value, kindLabel: T.label,
-      hook: $("hook").value.trim() || "Your episode hook goes here", guest: $("guest").value.trim(), company: $("company").value.trim(), ami: $("ami").value === "upload" ? "/assets/photos/ami-smiling-v2.webp" : $("ami").value, amiCustom: $("ami").value === "upload" ? amiImg : null, shortHook: $("shortHook").value.trim() };
+      hook: $("hook").value.trim() || "Your episode hook goes here", guest: $("guest").value.trim(), company: $("company").value.trim(), amiCustom: amiImg, shortHook: $("shortHook").value.trim() };
   }
   var busy = false, again = false;
   async function render() {
@@ -357,7 +358,7 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
       guestImg = img; resetAdj("guest"); syncSliders();
       msg.className = "msg show " + (guestHasAlpha ? "ok" : "warn");
       msg.textContent = guestHasAlpha ? "Transparent photo: they'll stand on the circle next to Ami." : "This photo has a background, so it's shown in a round frame. For the standing look, upload a PNG with a transparent background.";
-      render();
+      render(); saveFor("guest", f);
     };
     img.onerror = function () { msg.className = "msg show warn"; msg.textContent = "That file couldn't be read as an image."; };
     img.src = url;
@@ -400,19 +401,46 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
     cv.style.cursor = "grab";
   });
 
-  // Ami's own photo upload
-  $("ami").addEventListener("change", function () { $("amiUploadBox").hidden = $("ami").value !== "upload"; });
+  // ---- each episode keeps its own pair of photos (saved on the server, behind the same sign-in) ----
+  function epNum() { var n = String($("ep").value || "").trim(); return /^[0-9]{1,4}$/.test(n) ? n : ""; }
+  function savedNote(text, ok) { var m = $("savedMsg"); m.className = "msg show " + (ok ? "ok" : "warn"); m.textContent = text; }
+  function saveFor(who, blob) {
+    var n = epNum();
+    if (!n) { savedNote("Enter the episode number to save this photo with the episode.", false); return; }
+    fetch("/api/studio/episode-photos?episode=" + n + "&who=" + who, { method: "PUT", headers: { "Content-Type": blob.type }, body: blob })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (x) { savedNote(x.ok ? "Saved this photo with Episode " + n + "." : (x.d.error || "Couldn't save this photo with the episode."), x.ok); })
+      .catch(function () { savedNote("Couldn't save this photo with the episode.", false); });
+  }
+  function setPhoto(who, img, note) {
+    var alpha = hasAlpha(img);
+    if (who === "guest") { guestImg = img; guestHasAlpha = alpha; resetAdj("guest"); } else { amiImg = img; amiHasAlpha = alpha; resetAdj("ami"); }
+    syncSliders();
+    var m = $(who === "guest" ? "photoMsg" : "amiMsg"); m.className = "msg show " + (alpha ? "ok" : "warn");
+    m.textContent = note + (alpha ? " Transparent photo." : " It has a background, so it's shown in a round frame.");
+    render();
+  }
+  function loadSaved() {
+    var n = epNum(); if (!n) return;
+    fetch("/api/studio/episode-photos?episode=" + n, { headers: { Accept: "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) return;
+        ["guest", "ami"].forEach(function (who) {
+          if (!d[who]) return;
+          var img = new Image(); img.onload = function () { setPhoto(who, img, "Loaded the saved photo for Episode " + n + "."); }; img.src = d[who];
+        });
+      }).catch(function () {});
+  }
+  $("ep").addEventListener("change", loadSaved);
+
+  // Ami's photo for this episode
   $("amiPhoto").addEventListener("change", function (e) {
     var f = e.target.files && e.target.files[0], msg = $("amiMsg");
     msg.className = "msg"; msg.textContent = "";
     if (!f) { amiImg = null; render(); return; }
     var img = new Image();
-    img.onload = function () {
-      amiImg = img; amiHasAlpha = hasAlpha(img);
-      msg.className = "msg show " + (amiHasAlpha ? "ok" : "warn");
-      msg.textContent = amiHasAlpha ? "Transparent photo: you'll stand next to the guest." : "This photo has a background, so it's shown in a round frame. For the standing look, upload a PNG with a transparent background.";
-      render();
-    };
+    img.onload = function () { setPhoto("ami", img, "Photo of Ami added."); saveFor("ami", f); };
     img.onerror = function () { msg.className = "msg show warn"; msg.textContent = "That file couldn't be read as an image."; };
     img.src = URL.createObjectURL(f);
   });
@@ -465,7 +493,7 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
     }, 300);
   }
 
-  ["ep", "kind", "hook", "guest", "company", "ami", "shortHook"].forEach(function (id) {
+  ["ep", "kind", "hook", "guest", "company", "shortHook"].forEach(function (id) {
     $(id).addEventListener("input", render); $(id).addEventListener("change", render);
   });
   $("dlWide").addEventListener("click", function () { exportOne("wide"); });
@@ -484,7 +512,7 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
     $("guest").value = comma >= 0 ? who.slice(0, comma).trim() : who;
     $("company").value = comma >= 0 ? who.slice(comma + 1).trim() : "";
     var key = PILLAR_KEY[String((e.pillars || [])[0] || "").toLowerCase()]; if (key) $("kind").value = key;
-    render();
+    render(); loadSaved();
   });
   fetch("/api/episodes").then(function (r) { return r.json(); }).then(function (d) {
     episodes = (d && d.episodes) || [];

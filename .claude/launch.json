@@ -4,7 +4,7 @@
     {
       "name": "cf-pages-dev",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["wrangler", "pages", "dev", ".", "--port", "8788", "--d1=DB"],
+      "runtimeArgs": ["wrangler", "pages", "dev", ".", "--port", "8788", "--d1=DB", "--r2=PHOTOS"],
       "port": 8788
     }
   ]
