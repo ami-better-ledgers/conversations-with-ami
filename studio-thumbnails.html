@@ -246,7 +246,7 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
     if (!n) { savedNote("Enter the episode number to save this photo with the episode.", false); return; }
     fetch("/api/studio/episode-photos?episode=" + n + "&who=" + who, { method: "PUT", headers: { "Content-Type": blob.type }, body: blob })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
-      .then(function (x) { savedNote(x.ok ? "Saved this photo with Episode " + n + "." : (x.d.error || "Couldn't save this photo with the episode."), x.ok); })
+      .then(function (x) { if (x.ok) photoEp[who] = n; savedNote(x.ok ? "Saved this photo with Episode " + n + "." : (x.d.error || "Couldn't save this photo with the episode."), x.ok); })
       .catch(function () { savedNote("Couldn't save this photo with the episode.", false); });
   }
   function setPhoto(who, img, note) {
@@ -257,15 +257,25 @@ input:focus,select:focus{outline:3px solid #8bc6e7;border-color:var(--blue)}
     m.textContent = note + (alpha ? " Transparent photo." : " It has a background, so it's shown in a round frame.");
     render();
   }
+  // which episode each photo currently on screen belongs to (null = not tied to an episode yet)
+  var photoEp = { guest: null, ami: null };
+  function clearPhoto(who) {
+    if (who === "guest") { guestImg = null; guestHasAlpha = false; resetAdj("guest"); $("photo").value = ""; $("photoMsg").className = "msg"; $("photoMsg").textContent = ""; }
+    else { amiImg = null; amiHasAlpha = false; resetAdj("ami"); $("amiPhoto").value = ""; $("amiMsg").className = "msg"; $("amiMsg").textContent = ""; }
+    photoEp[who] = null;
+  }
   function loadSaved() {
     var n = epNum(); if (!n) return;
+    // switching to a different episode: drop photos that belong to the previous one
+    ["guest", "ami"].forEach(function (who) { if (photoEp[who] && photoEp[who] !== n) clearPhoto(who); });
+    syncSliders(); render();
     fetch("/api/studio/episode-photos?episode=" + n, { headers: { Accept: "application/json" } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
-        if (!d) return;
+        if (!d || epNum() !== n) return;
         ["guest", "ami"].forEach(function (who) {
           if (!d[who]) return;
-          var img = new Image(); img.onload = function () { setPhoto(who, img, "Loaded the saved photo for Episode " + n + "."); }; img.src = d[who];
+          var img = new Image(); img.onload = function () { if (epNum() !== n) return; setPhoto(who, img, "Loaded the saved photo for Episode " + n + "."); photoEp[who] = n; }; img.src = d[who];
         });
       }).catch(function () {});
   }
