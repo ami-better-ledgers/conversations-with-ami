@@ -19,7 +19,7 @@
     "SITE": "https://www.conversationswithami.com",
     "PUBLIC_BASE": "https://cwa-mcp-connector.conversationswithami.workers.dev",
     // From Zero Trust > Settings (team domain) and the connector's Access application (AUD tag). Empty = nobody gets in.
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": ""
+    "ACCESS_TEAM_DOMAIN": "delicate-band-e099.cloudflareaccess.com",
+    "ACCESS_AUD": "a2a356f8c0bbce39332483130b64f8bf3ca0e8e38615f514722e8f62934030a1"
   }
 }
