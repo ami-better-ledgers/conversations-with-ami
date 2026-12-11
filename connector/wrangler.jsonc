@@ -10,13 +10,14 @@
   "main": "src/index.js",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  "routes": [{ "pattern": "mcp.conversationswithami.com", "custom_domain": true }],
+  "workers_dev": true,
+  "preview_urls": false,
   "d1_databases": [{ "binding": "DB", "database_name": "brand-kit-acceptances", "database_id": "ec758ebd-3ab2-4bf3-8362-0917688de5fd" }],
   "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "cwa-studio-files" }],
   "browser": { "binding": "BROWSER" },
   "vars": {
     "SITE": "https://www.conversationswithami.com",
-    "PUBLIC_BASE": "https://mcp.conversationswithami.com",
+    "PUBLIC_BASE": "https://cwa-mcp-connector.conversationswithami.workers.dev",
     // From Zero Trust > Settings (team domain) and the connector's Access application (AUD tag). Empty = nobody gets in.
     "ACCESS_TEAM_DOMAIN": "",
     "ACCESS_AUD": ""

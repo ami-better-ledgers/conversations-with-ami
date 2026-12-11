@@ -3,7 +3,7 @@
 Everything below happens in the Cloudflare account **Conversationswithami@gmail.com's Account** (ID starts `6c021fe08`), the one that holds the website.
 
 ## What it is
-A separate Cloudflare Worker (`cwa-mcp-connector`) at **https://mcp.conversationswithami.com/mcp**. It shares the website's D1 database and the R2 bucket `cwa-studio-files`. It reuses the Studio's own code for issues, the email design, test sending, "Structure with Claude" and the thumbnail drawing.
+A separate Cloudflare Worker (`cwa-mcp-connector`) at **https://cwa-mcp-connector.conversationswithami.workers.dev/mcp**. It shares the website's D1 database and the R2 bucket `cwa-studio-files`. It reuses the Studio's own code for issues, the email design, test sending, "Structure with Claude" and the thumbnail drawing.
 
 It has **no** tool that sends to subscribers, deletes anything, changes settings or publishes. Those tools do not exist in the code. Its Resend key can only send (set it up as "Sending access" in Resend), so it cannot touch the audience even by mistake.
 
@@ -35,7 +35,7 @@ Every call is written to the D1 table `connector_log` (time, tool, what it was a
    npx wrangler login
    npx wrangler deploy
    ```
-   The route `mcp.conversationswithami.com` is created as a custom domain (the domain must be on this Cloudflare account).
+   The Worker uses its free workers.dev address (the domain conversationswithami.com is in a different Cloudflare account). Preview URLs are switched off.
 4. **Secrets** (each command asks you to paste the value; never put them in files or chat):
    ```
    npx wrangler secret put ALLOWED_EMAIL      # the one email that may use the connector
@@ -45,12 +45,12 @@ Every call is written to the D1 table `connector_log` (time, tool, what it was a
    npx wrangler secret put LINK_SECRET        # any long random string; signs image links
    ```
 5. **Cloudflare Access (the sign-in):** Zero Trust > Access controls > Applications > Add > **Self-hosted**.
-   - Application 1: domain `mcp.conversationswithami.com`, path `mcp`. Policy: Allow, email is your address. Under Advanced settings turn on **Managed OAuth**. Save, then copy the **Application Audience (AUD) tag**.
+   - Application 1: domain `cwa-mcp-connector.conversationswithami.workers.dev`, path `mcp`. Policy: Allow, email is your address. Under Advanced settings turn on **Managed OAuth**. Save, then copy the **Application Audience (AUD) tag**.
    - Application 2 and 3 (so Claude can upload photos and open finished images without a login): same host, paths `upload/*` and `f/*`, each with a policy of action **Bypass**, include **Everyone**. These addresses protect themselves (one-time token / signed link).
    - Put your team domain (Zero Trust > Settings > Custom pages, e.g. `yourteam.cloudflareaccess.com`) and the AUD tag into `connector/wrangler.jsonc` (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`) and run `npx wrangler deploy` again. Until both are set, nobody gets in.
    - If claude.ai can't sign in with Managed OAuth, the fallback in Cloudflare's docs is an **Access for SaaS** OIDC app with Workers OAuth Provider. Tell Claude if that happens.
-6. **Add it in claude.ai** (organization plan): Organization settings > Connectors > Add custom connector > URL `https://mcp.conversationswithami.com/mcp`. Sign in with Cloudflare Access when asked. Then each user (you) enables it in a chat.
-7. **Allowed domains** (Claude settings > capabilities > network): add `mcp.conversationswithami.com`. That one host serves photo uploads and finished images. For `add_photo_from_url`, the photo's own host is fetched by the connector, not by Claude, so it needs no entry.
+6. **Add it in claude.ai** (organization plan): Organization settings > Connectors > Add custom connector > URL `https://cwa-mcp-connector.conversationswithami.workers.dev/mcp`. Sign in with Cloudflare Access when asked. Then each user (you) enables it in a chat.
+7. **Allowed domains** (Claude settings > capabilities > network): add `cwa-mcp-connector.conversationswithami.workers.dev`. That one host serves photo uploads and finished images. For `add_photo_from_url`, the photo's own host is fetched by the connector, not by Claude, so it needs no entry.
 
 ## Test plan
 1. **Read-only:** ask Claude to "list the episodes". Expect 21 episodes with hooks, guests and kinds.
